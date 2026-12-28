@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Rover Lab | Differential drive</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eff3ef;color:#123732;font:16px/1.5 system-ui,sans-serif}main{max-width:1020px;margin:auto;padding:4vw 20px}h1{font-size:clamp(32px,5vw,60px);line-height:1;margin:.4em 0;letter-spacing:-.05em}small{letter-spacing:2px;font-weight:700}section{display:grid;grid-template-columns:1.65fr 1fr;gap:18px;margin:24px 0}aside,article{background:white;border-radius:20px;padding:20px}article{background:#102f35;color:#ecfcf3}canvas{width:100%;display:block;aspect-ratio:1}button{font:inherit;border:none;background:#e3eee7;color:inherit;cursor:pointer;border-radius:8px;padding:9px 13px;margin:3px 1px}button:first-child{background:#b6ee78;color:#133534;font-weight:bold}input{width:100%;accent-color:#107764;margin:14px 0 24px}output{float:right;font-weight:700}h2{font-size:18px}p{max-width:65ch}#readout{font:14px monospace;color:#bbf892;line-height:1.7}hr{border:1px solid #ebf1ec;margin:22px 0}@media(max-width:680px){section{grid-template-columns:1fr}article{padding:12px}main{padding:22px 12px}}
+</style>
+<main><small>WINTER ARC &nbsp; / &nbsp; ROBOTICS</small><h1>Rover Lab</h1>
+<p>Can you make the rover turn without a steering wheel? Adjust the two wheel speeds, then follow the trail.</p>
+<section><article><canvas width="600" height="600" id="map" aria-label="Top view of a two-wheel rover on a grid"></canvas><div id="readout"></div></article>
+<aside><h2>Wheel speeds</h2>
+<label>Left wheel <output id="lv"></output><input id="l" type="range" min="-30" max="30" value="10"></label>
+<label>Right wheel <output id="rv"></output><input id="r" type="range" min="-30" max="30" value="20"></label>
+<div><button id="play">Start</button><button id="reset">Reset</button></div><hr>
+<small>TRY A PATH</small><p><button data-v="15,15">Straight</button><button data-v="10,20">Curve</button><button data-v="-15,15">Spin</button><button data-v="-12,-12">Reverse</button></p>
+<p id="state" role="status">Ready</p><hr><b>How it works</b><p>Wheel spacing is 20 cm. The mean speed moves the centre. The speed difference divided by the spacing gives the turn rate in radians per second.</p>
+<p>Each grid square is 20 cm. Reset returns to the centre and keeps your speed settings.</p></aside></section></main>
+<script>
+const el=id=>document.getElementById(id), g=el('map').getContext('2d');
+function step(p,l,r,dt){
+ const v=(l+r)/2, w=(r-l)/20, a=p.a+w*dt;
+ if(!w)return {x:p.x+v*dt*Math.cos(a),y:p.y+v*dt*Math.sin(a),a};
+ return {x:p.x+v*(Math.sin(a)-Math.sin(p.a))/w,y:p.y+v*(Math.cos(p.a)-Math.cos(a))/w,a};
+}
+let p,trail,live=false,last=0;
+function paint(){
+ const l=+el('l').value,r=+el('r').value;
+ el('lv').value=l+' cm/s';el('rv').value=r+' cm/s';
+ el('readout').textContent='X '+p.x.toFixed(1)+' cm   Y '+p.y.toFixed(1)+' cm   |   '+((l+r)/2).toFixed(1)+' cm/s   |   '+((r-l)/20).toFixed(2)+' rad/s';
+ g.clearRect(0,0,600,600);g.strokeStyle='#305056';g.lineWidth=1;g.beginPath();
+ for(let i=0;i<=600;i+=40){g.moveTo(i,0);g.lineTo(i,600);g.moveTo(0,i);g.lineTo(600,i)}g.stroke();
+ g.save();g.translate(300,300);g.scale(2,-2);g.strokeStyle='#a5ee77';g.lineWidth=1.5;g.beginPath();for(const t of trail)g.lineTo(t.x,t.y);g.stroke();
+ g.translate(p.x,p.y);g.rotate(p.a);g.fillStyle='#ffb652';g.fillRect(-10,-9,20,18);g.fillStyle='#e5f7f2';
+ for(const y of [-12,8])g.fillRect(-7,y,14,4);g.fillStyle='#102f35';g.beginPath();g.moveTo(8,0);g.lineTo(-4,5);g.lineTo(-4,-5);g.fill();g.restore();
+}
+function setRun(on,msg){live=on;el('play').textContent=on?'Pause':'Start';el('state').textContent=msg}
+function reset(){p={x:0,y:0,a:Math.PI/2};trail=[p];setRun(false,'Ready');paint()}
+function frame(t){
+ if(!live)return;
+ const next=step(p,+el('l').value,+el('r').value,Math.min(.1,(t-last)/1000));last=t;
+ if(Math.max(Math.abs(next.x),Math.abs(next.y))>135){setRun(false,'Edge reached. Reset or reverse.');return}
+ p=next;const old=trail[trail.length-1];if(Math.hypot(p.x-old.x,p.y-old.y)>.4)trail.push(p);
+ if(trail.length>3000)trail.shift();paint();requestAnimationFrameLocal(frame);
+}
+let ticket;
+function tick(t){frame(t)}
+const animate=window.requestAnimationFrame.bind(window);
+function requestAnimationFrameLocal(fn){ticket=animate(fn)}
+el('play').onclick=()=>{if(live){cancelAnimationFrame(ticket);setRun(false,'Paused');return}last=performance.now();setRun(true,'Running');requestAnimationFrameLocal(tick)};
+el('reset').onclick=()=>{cancelAnimationFrame(ticket);reset()};
+el('l').oninput=el('r').oninput=paint;
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{[el('l').value,el('r').value]=b.dataset.v.split(',');paint()});reset()
+</script></html>
