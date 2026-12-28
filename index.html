@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logic Lab | Winter Arc 2026</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4ed;color:#123b39;font:17px/1.55 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:4vh 18px}header,footer{display:flex;justify-content:space-between;align-items:center;gap:10px}
+header{border-bottom:2px solid;padding-bottom:16px;font-weight:750}small{font-weight:700;letter-spacing:2px;font-size:12px;text-transform:uppercase;color:#27685d}
+time{font:700 20px monospace;background:#d9f498;padding:6px 13px;border-radius:8px}
+section{margin:26px 0;padding:clamp(18px,5vw,42px);background:white;border:1px solid #d3dcd4;border-radius:22px}
+h1{font-size:clamp(34px,7vw,58px);line-height:1.07;letter-spacing:-1.7px;margin:16px 0}h2{font-size:23px;line-height:1.35}
+button{cursor:pointer;background:#124f47;color:white;border:2px solid transparent;border-radius:11px;padding:13px 18px;font:inherit;font-weight:600}
+button:hover{filter:brightness(.92)}button:disabled{opacity:.4;cursor:default}button:focus-visible{outline:3px solid #d18d12}
+.choice{width:100%;display:block;text-align:left;margin:9px 0;color:inherit;background:#f2f6f2}
+.choice[aria-pressed=true]{border-color:#126154;background:#e2f6b9}
+footer{margin-top:24px}footer button:first-child{background:#e7efeb;color:inherit}
+article{border-top:1px solid #bfd2ca;padding:15px 0}p{margin:13px 0 22px}.miss{color:#a63b1b}
+progress{width:100%;accent-color:#147667}summary{cursor:pointer;font-weight:700}
+</style>
+<main><header>WINTER ARC / 2026 <time id="timer">20:00</time></header>
+<section id="panel"><small>Logic Lab &nbsp; / &nbsp; 20 questions</small>
+<h1>Can you spot<br>the pattern?</h1>
+<p>Set out your notebook. Write each answer, then select it here. You have 20 minutes. You can go back and change answers before you finish.</p>
+<p>When time runs out, the quiz marks your answers. Refreshing clears this attempt.</p>
+<button id="start">Start the quiz &rarr;</button></section></main>
+<script src="questions.js"></script><script src="quiz.js"></script>
+<script>
+const panel=document.getElementById('panel'), timer=document.getElementById('timer');
+const letters='ABCD', total=questions.length;
+let pos, answers, deadline, ticker, running;
+function start(){
+  answers=Array(total).fill(null);
+  pos=0;
+  deadline=Date.now()+1200000;
+  running=true;
+  ticker=setInterval(tick,250);
+  tick();
+  render();
+}
+function tick(){
+  const remaining=(deadline-Date.now())/1000;
+  timer.textContent=clock(remaining);
+  if(remaining<=0) finish();
+}
+function render(){
+  const [q,options]=questions[pos];
+  const count=answers.filter(x=>x!==null).length;
+  panel.innerHTML=`<small>Question ${pos+1} of ${total} &middot; ${count} answered</small>
+  <progress aria-label="Answered" max="${total}" value="${count}"></progress>
+  <h2 tabindex="-1">${q}</h2>${options.map((v,i)=>`<button class="choice" aria-pressed="${answers[pos]===i}">${letters[i]} &nbsp; ${v}</button>`).join('')}
+  <footer><button id="back" ${pos===0?'disabled':''}>Back</button><button id="next">${pos===total-1?'Finish quiz':'Next &rarr;'}</button></footer>`;
+  panel.querySelectorAll('.choice').forEach((b,i)=>b.onclick=()=>{
+    if(Date.now()>=deadline){tick();return;}
+    answers[pos]=i;render();panel.querySelectorAll('.choice')[i].focus();
+  });
+  document.getElementById('back').onclick=()=>{pos--;render();};
+  document.getElementById('next').onclick=()=>{
+    if(pos<total-1){pos++;render();}
+    else if(count===total || confirm('Finish with '+(total-count)+' unanswered?'))finish();
+  };
+}
+function finish(){
+  if(!running)return;
+  running=false;clearInterval(ticker);
+  const points=score(questions,answers);
+  const entries=questions.map(([q,opts,key,why],i)=>{
+    const a=answers[i], correct=a===key;
+    return `<article><small class="${correct?'':'miss'}">${i+1} / ${correct?'Correct':a===null?'Skipped':'Review'}</small>
+    <p>${q}</p>Your answer: ${a===null?'Skipped':letters[a]+' - '+opts[a]}<br>
+    <b>Answer: ${letters[key]} - ${opts[key]}</b><br>${why}</article>`;
+  });
+  panel.innerHTML=`<small>Quiz complete</small><h1>${points} / ${total}</h1>
+  <p>Mark your notebook. For each mistake, write the question number, your answer, the correct answer and the reason.</p>
+  ${entries.filter((_,i)=>answers[i]!==questions[i][2]).join('')}
+  <details><summary>Review correct answers</summary>${entries.filter((_,i)=>answers[i]===questions[i][2]).join('')}</details>
+  <p><button id="again">Try again</button></p>`;
+  document.getElementById('again').onclick=start;
+  window.scrollTo(0,0);
+}
+document.getElementById('start').onclick=start;
+</script></html>
+
